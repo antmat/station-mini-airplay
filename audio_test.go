@@ -3,10 +3,62 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
 	"math"
 	"testing"
 	"time"
 )
+
+func TestIdleClock(t *testing.T) {
+	out := pcmOutput{dst: io.Discard}
+	const duration = 6 * time.Hour
+	for at := time.Duration(0); at < duration; at += 41477 * time.Microsecond {
+		if err := out.pad(at, false); err != nil {
+			t.Fatal(err)
+		}
+		want := int64(at) * 44100 / int64(time.Second)
+		if out.frames > want || want-out.frames >= 1764 {
+			t.Fatalf("at %v sent %d frames, expected %d with <40ms pending", at, out.frames, want)
+		}
+	}
+	if err := out.pad(duration, true); err != nil || out.frames != 6*3600*44100 {
+		t.Fatal(err, out.frames)
+	}
+}
+
+func TestPlaybackAndIdleTransitions(t *testing.T) {
+	var dst bytes.Buffer
+	out := pcmOutput{dst: &dst}
+	music := bytes.Repeat([]byte{1, 2, 3, 4}, 441)
+	if err := out.write(music); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.pad(30*time.Millisecond, false); err != nil || !bytes.Equal(dst.Bytes(), music) {
+		t.Fatal("short pause was not batched", err)
+	}
+	if err := out.pad(30*time.Millisecond, true); err != nil || dst.Len() != 1323*4 {
+		t.Fatal("resume lost the tail of a pause", err, dst.Len())
+	}
+	if err := out.pad(330*time.Millisecond, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.write(music); err != nil {
+		t.Fatal(err)
+	}
+	want := append(bytes.Clone(music), make([]byte, 320*44100/1000*4)...)
+	want = append(want, music...)
+	if !bytes.Equal(dst.Bytes(), want) {
+		t.Fatalf("gap spanning multiple writes: got %d bytes, want %d", dst.Len(), len(want))
+	}
+}
+
+func TestIdleClockAfterSeveralDays(t *testing.T) {
+	const days = 7
+	out := pcmOutput{dst: io.Discard, frames: days*86400*44100 - 1}
+	if err := out.pad(days*24*time.Hour, true); err != nil || out.frames != days*86400*44100 {
+		t.Fatal(err, out.frames)
+	}
+}
 
 func TestPlaybackRing(t *testing.T) {
 	f, err := parseFormat("access: MMAP_INTERLEAVED\nchannels: 2\nformat: S16_LE\nrate: 48000 (48000/1)\nbuffer_size: 8192\n")

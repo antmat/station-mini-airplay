@@ -78,13 +78,49 @@ func tone(ctx context.Context, w io.Writer) error {
 	return nil
 }
 
+type pcmOutput struct {
+	dst     io.Writer
+	frames  int64
+	silence [4410 * 4]byte
+}
+
+func (o *pcmOutput) write(p []byte) error {
+	n, err := o.dst.Write(p)
+	if err != nil {
+		return err
+	}
+	if n != len(p) {
+		return io.ErrShortWrite
+	}
+	o.frames += int64(n / 4)
+	return nil
+}
+
+func (o *pcmOutput) pad(elapsed time.Duration, flush bool) error {
+	// Use a single monotonic origin. Resetting a timer after each write
+	// loses both the write time and fractional frames for the whole pause.
+	target := int64(elapsed/time.Second)*44100 + int64(elapsed%time.Second)*44100/int64(time.Second)
+	if !flush && target-o.frames < 1764 {
+		return nil
+	}
+	for o.frames < target {
+		n := min(target-o.frames, int64(len(o.silence)/4))
+		if err := o.write(o.silence[:n*4]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (d device) stream(ctx context.Context, w io.Writer) error {
 	var prev, now snapshot
 	var pcm, converted []byte
 	r := newResampler()
 	poll := time.NewTicker(4 * time.Millisecond)
 	defer poll.Stop()
-	last := time.Now()
+	out := pcmOutput{dst: w}
+	start := time.Now()
+	lastMovement := start
 	for {
 		select {
 		case <-ctx.Done():
@@ -94,6 +130,10 @@ func (d device) stream(ctx context.Context, w io.Writer) error {
 		if err := d.read(&now); err != nil {
 			return err
 		}
+		at := now.at
+		if now.rate == 0 {
+			at = time.Now()
+		}
 		segment, ok := prev.played(&now)
 		if !ok {
 			if now.rate != 0 {
@@ -101,8 +141,11 @@ func (d device) stream(ctx context.Context, w io.Writer) error {
 			} else if prev.rate != 0 {
 				fmt.Println("playback idle")
 			}
-			r.phase = 0
-			clear(r.buf[:])
+			if prev.rate != 0 {
+				r.phase = 0
+				clear(r.buf[:])
+			}
+			lastMovement = at
 		}
 		if len(segment) > 0 {
 			pcm = prev.stereo(segment, pcm[:0])
@@ -111,16 +154,16 @@ func (d device) stream(ctx context.Context, w io.Writer) error {
 				converted = r.convert(pcm, converted[:0])
 				data = converted
 			}
-			if _, err := w.Write(data); err != nil {
+			if err := out.write(data); err != nil {
 				return err
 			}
-			last = time.Now()
-		} else if time.Since(last) > 40*time.Millisecond && (now.rate == 0 || time.Since(last) > 100*time.Millisecond) {
-			frames := min(4410, int(time.Since(last)*44100/time.Second))
-			if _, err := w.Write(make([]byte, frames*4)); err != nil {
+			lastMovement = at
+		} else if !ok || at.Sub(lastMovement) > 100*time.Millisecond {
+			// A new ALSA stream starts at this snapshot. Flush even a short
+			// idle tail before its first confirmed audio arrives.
+			if err := out.pad(at.Sub(start), !ok && now.rate != 0); err != nil {
 				return err
 			}
-			last = time.Now()
 		}
 		prev, now = now, prev
 	}
