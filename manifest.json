@@ -1,0 +1,158 @@
+{
+  "format": 1,
+  "id": "mini-airplay-out",
+  "version": "0.2.1",
+  "api": 2,
+  "engine": "native",
+  "title": {
+    "ru": "Мини → AirPlay",
+    "en": "Mini → AirPlay"
+  },
+  "description": {
+    "ru": "«Алиса, звук на телевизор» отправляет звук Мини на AirPlay. «Алиса, звук на колонку» возвращает его на Мини. Для этих команд оставьте плагин включённым. Сопряжение с Apple TV выполняется один раз.",
+    "en": "Say «Алиса, звук на телевизор» to stream to AirPlay or «Алиса, звук на колонку» to resume local playback. Leave the plugin enabled for voice control."
+  },
+  "author": "station-mini-airplay",
+  "permissions": [
+    "system.full-access",
+    "log.write"
+  ],
+  "capabilities": [
+    "audio.playback",
+    "audio.analysis",
+    "network.connect",
+    "voice.commands"
+  ],
+  "runtime_storage_bytes": 65536,
+  "config": [
+    {
+      "key": "receiver",
+      "type": "text",
+      "default": "",
+      "max_length": 15,
+      "label": {
+        "ru": "IPv4 приёмника",
+        "en": "Receiver IPv4"
+      }
+    },
+    {
+      "key": "voice",
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "ru": "Ждать голосовую команду при запуске",
+        "en": "Wait for a voice command on startup"
+      }
+    },
+    {
+      "key": "protocol",
+      "type": "select",
+      "default": "apple",
+      "label": {
+        "ru": "Режим AirPlay",
+        "en": "AirPlay mode"
+      },
+      "options": [
+        {
+          "value": "apple",
+          "label": {
+            "ru": "Apple TV · AirPlay 2 · NTP",
+            "en": "Apple TV · AirPlay 2 · NTP"
+          }
+        },
+        {
+          "value": "apple-ptp",
+          "label": {
+            "ru": "Apple TV · AirPlay 2 · PTP",
+            "en": "Apple TV · AirPlay 2 · PTP"
+          }
+        },
+        {
+          "value": "airplay2",
+          "label": {
+            "ru": "AirPlay 2 · без PIN / no PIN",
+            "en": "AirPlay 2 · без PIN / no PIN"
+          }
+        },
+        {
+          "value": "raop",
+          "label": {
+            "ru": "AirPlay 1 · RAOP",
+            "en": "AirPlay 1 · RAOP"
+          }
+        }
+      ]
+    },
+    {
+      "key": "mute",
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "ru": "Отключать динамик Мини во время трансляции",
+        "en": "Mute Mini speaker during playback"
+      }
+    },
+    {
+      "key": "volume",
+      "type": "range",
+      "default": 50,
+      "min": 1,
+      "max": 100,
+      "step": 1,
+      "label": {
+        "ru": "Громкость AirPlay, %",
+        "en": "AirPlay volume, %"
+      }
+    },
+    {
+      "key": "gain",
+      "type": "range",
+      "default": 9,
+      "min": 0,
+      "max": 18,
+      "step": 1,
+      "label": {
+        "ru": "Усиление потока, дБ",
+        "en": "Stream gain, dB"
+      }
+    },
+    {
+      "key": "device",
+      "type": "select",
+      "default": "0,0",
+      "label": {
+        "ru": "Выход Мини",
+        "en": "Mini playback device"
+      },
+      "options": [
+        {
+          "value": "0,0",
+          "label": {
+            "ru": "TDM-B · PCM 0",
+            "en": "TDM-B · PCM 0"
+          }
+        },
+        {
+          "value": "0,1",
+          "label": {
+            "ru": "TDM-C · PCM 1",
+            "en": "TDM-C · PCM 1"
+          }
+        }
+      ]
+    },
+    {
+      "key": "port",
+      "type": "range",
+      "default": 0,
+      "min": 0,
+      "max": 65535,
+      "step": 1,
+      "label": {
+        "ru": "Порт (0 — автоматически)",
+        "en": "Port (0 for auto)"
+      }
+    }
+  ],
+  "module_sha256": ""
+}

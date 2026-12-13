@@ -1,0 +1,8 @@
+/dist/
+/tmp/
+/station-mini-airplay
+*.aliceplugin
+__pycache__/
+*.py[cod]
+.DS_Store
+pair-[0-9]*
